@@ -104,3 +104,45 @@ const_fns!(N32, f32);
 const_fns!(N64, f64);
 const_fns!(R32, f32);
 const_fns!(R64, f64);
+
+macro_rules! lossless_from {
+    ($type:ty, $raw:ty, $($src:ty),+) => {
+        $(
+            impl From<$src> for $type {
+                #[inline]
+                fn from(value: $src) -> Self {
+                    Self::unchecked_new(<$raw>::from(value))
+                }
+            }
+        )+
+
+        impl From<bool> for $type {
+            #[inline]
+            fn from(value: bool) -> Self {
+                Self::unchecked_new(<$raw>::from(u8::from(value)))
+            }
+        }
+    };
+}
+
+// The same lossless conversions that the standard library provides for
+// `f32` and `f64`. Every source value is finite, so the results are valid
+// for both `NumChecker` and `FiniteChecker`.
+lossless_from!(N32, f32, i8, u8, i16, u16);
+lossless_from!(R32, f32, i8, u8, i16, u16);
+lossless_from!(N64, f64, i8, u8, i16, u16, i32, u32);
+lossless_from!(R64, f64, i8, u8, i16, u16, i32, u32);
+
+impl From<N32> for N64 {
+    #[inline]
+    fn from(value: N32) -> Self {
+        Self::unchecked_new(f64::from(value.const_raw()))
+    }
+}
+
+impl From<R32> for R64 {
+    #[inline]
+    fn from(value: R32) -> Self {
+        Self::unchecked_new(f64::from(value.const_raw()))
+    }
+}

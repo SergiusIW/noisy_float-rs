@@ -84,6 +84,22 @@
 //! assert!(value_f64_a as u64 == value_u64);
 //! ```
 //!
+//! An example converting from integer types. Like for `f32` and `f64`,
+//! `From` is implemented for all integer types that convert losslessly.
+//!
+//! ```
+//! use noisy_float::prelude::*;
+//!
+//! let value_r32: R32 = 7u16.into();
+//! let value_r64 = R64::from(-123_456_789i32);
+//! let value_n64 = N64::from(u32::MAX);
+//!
+//! assert!(value_r32 == 7.0);
+//! assert!(value_r64 == -123_456_789.0);
+//! assert!(value_n64 == 4_294_967_295.0);
+//! assert!(R64::from(value_r32) == 7.0);
+//! ```
+//!
 //! # Features
 //!
 //! This crate has the following cargo features:
@@ -400,6 +416,38 @@ mod tests {
         assert_eq!(f32::from(r32(3.0)), 3.0f32);
         assert_eq!(f64::from(r32(5.0)), 5.0f64);
         assert_eq!(f64::from(r64(7.0)), 7.0f64);
+    }
+
+    #[test]
+    fn test_lossless_from() {
+        macro_rules! check_bounds {
+            ($type:ty, $raw:ty, $($src:ty),+) => {
+                $(
+                    assert_eq!(<$type>::from(<$src>::MIN).raw(), <$src>::MIN as $raw);
+                    assert_eq!(<$type>::from(<$src>::MAX).raw(), <$src>::MAX as $raw);
+                    assert_eq!(<$type>::from(<$src>::MIN).raw() as $src, <$src>::MIN);
+                    assert_eq!(<$type>::from(<$src>::MAX).raw() as $src, <$src>::MAX);
+                    assert_eq!(<$type>::from(0 as $src), 0.0);
+                )+
+                assert_eq!(<$type>::from(false), 0.0);
+                assert_eq!(<$type>::from(true), 1.0);
+            };
+        }
+        check_bounds!(N32, f32, i8, u8, i16, u16);
+        check_bounds!(R32, f32, i8, u8, i16, u16);
+        check_bounds!(N64, f64, i8, u8, i16, u16, i32, u32);
+        check_bounds!(R64, f64, i8, u8, i16, u16, i32, u32);
+
+        assert_eq!(R64::from(i32::MIN), -2_147_483_648.0);
+        assert_eq!(N64::from(u32::MAX), 4_294_967_295.0);
+        let value: R32 = (-5i8).into();
+        assert_eq!(value, -5.0);
+
+        assert_eq!(R64::from(r32(0.1)), 0.1f32 as f64);
+        assert_eq!(R64::from(R32::max_value()), R32::max_value().raw() as f64);
+        assert_eq!(N64::from(n32(-2.5)), -2.5);
+        assert_eq!(N64::from(N32::infinity()), N64::infinity());
+        assert_eq!(N64::from(N32::neg_infinity()), N64::neg_infinity());
     }
 
     #[test]
